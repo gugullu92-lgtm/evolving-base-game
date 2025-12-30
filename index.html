@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Evolving Base – Survival Waves</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body {
+  margin: 0;
+  background: #0b0f1a;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+#game {
+  position: relative;
+  width: 100%;
+  height: 75vh;
+  background: radial-gradient(circle at center, #1a2340, #05070d);
+  overflow: hidden;
+}
+#base {
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  background: #4af;
+  border-radius: 10px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.enemy {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  background: red;
+  border-radius: 50%;
+}
+.bullet {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: yellow;
+  border-radius: 50%;
+}
+#hud {
+  padding: 10px;
+}
+button {
+  padding: 10px;
+  margin: 5px;
+  font-size: 16px;
+}
+#evolution {
+  display: none;
+  background: #111;
+  padding: 10px;
+}
+.card {
+  background: #222;
+  padding: 10px;
+  margin: 8px;
+  border-radius: 8px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Evolving Base</h2>
+
+<div id="hud">
+Wave: <span id="wave">1</span> |
+Base HP: <span id="hp">100</span>
+</div>
+
+<div id="game">
+  <div id="base"></div>
+</div>
+
+<div id="evolution">
+  <h3>Choose an Evolution</h3>
+  <div id="cards"></div>
+</div>
+
+<script>
+const game = document.getElementById("game");
+const base = document.getElementById("base");
+const waveText = document.getElementById("wave");
+const hpText = document.getElementById("hp");
+const evoBox = document.getElementById("evolution");
+const cardsDiv = document.getElementById("cards");
+
+let wave = 1;
+let baseHP = 100;
+let maxHP = 100;
+let turretCount = 1;
+let fireRate = 1000;
+let enemies = [];
+let bullets = [];
+let spawning = false;
+
+function spawnEnemy() {
+  const e = document.createElement("div");
+  e.className = "enemy";
+  e.hp = 20 + wave * 5;
+  e.x = Math.random() * game.clientWidth;
+  e.y = Math.random() < 0.5 ? -30 : game.clientHeight + 30;
+  game.appendChild(e);
+  enemies.push(e);
+}
+
+function shoot() {
+  enemies.forEach(enemy => {
+    for (let i = 0; i < turretCount; i++) {
+      const b = document.createElement("div");
+      b.className = "bullet";
+      b.x = game.clientWidth / 2;
+      b.y = game.clientHeight / 2;
+      const dx = enemy.x - b.x;
+      const dy = enemy.y - b.y;
+      const dist = Math.hypot(dx, dy);
+      b.vx = (dx / dist) * 5;
+      b.vy = (dy / dist) * 5;
+      game.appendChild(b);
+      bullets.push(b);
+    }
+  });
+}
+
+function update() {
+  enemies.forEach((e, i) => {
+    const dx = game.clientWidth / 2 - e.x;
+    const dy = game.clientHeight / 2 - e.y;
+    const d = Math.hypot(dx, dy);
+    e.x += dx / d;
+    e.y += dy / d;
+    e.style.left = e.x + "px";
+    e.style.top = e.y + "px";
+
+    if (d < 30) {
+      baseHP -= 1;
+      hpText.textContent = baseHP;
+      if (baseHP <= 0) {
+        alert("Game Over! Wave " + wave);
+        location.reload();
+      }
+    }
+  });
+
+  bullets.forEach((b, i) => {
+    b.x += b.vx;
+    b.y += b.vy;
+    b.style.left = b.x + "px";
+    b.style.top = b.y + "px";
+
+    enemies.forEach((e, j) => {
+      if (Math.hypot(b.x - e.x, b.y - e.y) < 15) {
+        e.hp -= 10;
+        b.remove();
+        bullets.splice(i, 1);
+        if (e.hp <= 0) {
+          e.remove();
+          enemies.splice(j, 1);
+        }
+      }
+    });
+  });
+
+  if (spawning && enemies.length === 0) {
+    spawning = false;
+    showEvolution();
+  }
+
+  requestAnimationFrame(update);
+}
+
+function startWave() {
+  spawning = true;
+  waveText.textContent = wave;
+  for (let i = 0; i < wave + 2; i++) {
+    spawnEnemy();
+  }
+}
+
+const evolutions = [
+  {
+    name: "Thick Walls",
+    desc: "+30 Max HP",
+    apply: () => {
+      maxHP += 30;
+      baseHP += 30;
+      base.style.width = base.offsetWidth + 6 + "px";
+      base.style.height = base.offsetHeight + 6 + "px";
+    }
+  },
+  {
+    name: "Extra Turret",
+    desc: "+1 Turret",
+    apply: () => turretCount++
+  },
+  {
+    name: "Rapid Fire",
+    desc: "Fire faster",
+    apply: () => fireRate = Math.max(300, fireRate - 200)
+  }
+];
+
+function showEvolution() {
+  evoBox.style.display = "block";
+  cardsDiv.innerHTML = "";
+  evolutions.forEach(ev => {
+    const c = document.createElement("div");
+    c.className = "card";
+    c.innerHTML = `<b>${ev.name}</b><br>${ev.desc}`;
+    c.onclick = () => {
+      ev.apply();
+      evoBox.style.display = "none";
+      wave++;
+      startWave();
+    };
+    cardsDiv.appendChild(c);
+  });
+}
+
+setInterval(shoot, fireRate);
+startWave();
+update();
+</script>
+
+</body>
+</html>
